@@ -101,15 +101,29 @@ def inject_calltypewrapper(content):
         globalmetta.run(wrappers)
 
 compiled = False
+additional_content = ""
+def call_appendcompilefile(*a):
+    global mettamorphlib, compiled, additional_content
+    if compiled:
+        return E(S("Compilation:"), S("unsupported"))
+    loadfiletoken = str(a[0]).replace(") (=", ")\n(=").replace(") (:", ")\n(:")
+    loadfile = loadfiletoken[1:-1] if loadfiletoken.startswith('"') or loadfiletoken.startswith('(') else loadfiletoken
+    if not loadfile.endswith(".metta"):
+        content = loadfile.replace("\\n", "\n")
+    else:
+        with open(loadfile, "r") as file:
+            content = file.read()
+    additional_content = additional_content + "\n" + content
+
 def call_compilefile(*a):
-    global mettamorphlib, globalmetta, compiled
+    global mettamorphlib, compiled, additional_content
     if compiled:
         return E(S("Compilation:"), S("unsupported"))
     compiled = True
     loadfiletoken = str(a[0]).replace(") (=", ")\n(=").replace(") (:", ")\n(:")
     loadfile = loadfiletoken[1:-1] if loadfiletoken.startswith('"') or loadfiletoken.startswith('(') else loadfiletoken
     if not loadfile.endswith(".metta"):
-        content = loadfile.replace("\\n", "\n")
+        content = additional_content + "\n" + loadfile.replace("\\n", "\n")
         loadfile = "TEMP.metta"
         AlreadyWritten = False
         if os.path.exists(loadfile):
@@ -121,7 +135,7 @@ def call_compilefile(*a):
                 file.write(content)
     else:
         with open(loadfile, "r") as file:
-            content = file.read()
+            content = additional_content + "\n" + file.read()
     inject_calltypewrapper(content)
     TEMPfiles = loadfile.replace(".metta", "").upper()
     lastmodification = os.path.getmtime(loadfile)
@@ -166,4 +180,5 @@ def scheme_atoms(metta):
         metta.run(file.read()) #as "!(import ../mettamorph.metta)" doesn't work here
     call_mettamorph_atom = G(PatternOperation('mettamorph', wrapnpop(call_mettamorph), unwrap=False))
     call_compilefile_atom = G(PatternOperation('compile!', wrapnpop(call_compilefile), unwrap=False))
-    return { r"compile!": call_compilefile_atom, r"mettamorph": call_mettamorph_atom }
+    call_addcompilefile_atom = G(PatternOperation('add-to-compile!', wrapnpop(call_appendcompilefile), unwrap=False))
+    return { r"add-to-compile!": call_addcompilefile_atom, r"compile!": call_compilefile_atom, r"mettamorph": call_mettamorph_atom }
